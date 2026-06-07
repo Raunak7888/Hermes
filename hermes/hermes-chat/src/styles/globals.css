@@ -1,0 +1,519 @@
+@import "tailwindcss" reference;
+@config "../../tailwind.config.ts";
+
+/* ── Design Tokens ─────────────────────────────────────────────────────────── */
+:root {
+    /* Core Backgrounds */
+    /* Background */
+    --bg-root: #080808;
+    --bg-elevated: #0f0f0f;
+    --bg-card: #131313;
+    --canvas: #1a1a1a;
+    --canvas-elevated: #1f1f1f;
+
+    /* Foreground */
+    --fg: #f2f2f2;
+    --fg-muted: #a3a3a3;
+    --fg-subtle: #5a5a5a;
+
+    /* Accent */
+    --accent: #0070f3;
+    --accent-hov: #338ef7;
+    --accent-muted: rgba(0, 112, 243, 0.12);
+    --accent-blue-hov: #60a5fa;
+
+    /* Brand secondaries */
+    --purple: #7928ca;
+    --success: #22c55e;
+    --warning: #f59e0b;
+    --danger: #ef4444;
+    --attention: #f59e0b;
+
+    /* Borders */
+    --border: rgba(255, 255, 255, 0.07);
+    --border-muted: rgba(255, 255, 255, 0.04);
+    --border-subtle: rgba(255, 255, 255, 0.05);
+    --border-strong: rgba(255, 255, 255, 0.14);
+
+    /* Gradients */
+    --gradient-brand: linear-gradient(
+        135deg,
+        #0070f3 0%,
+        #7928ca 55%,
+        #ff0080 100%
+    );
+    --gradient-blue: linear-gradient(135deg, #0070f3, #7c3aed);
+
+    /* Typography */
+    --font-sans:
+        -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+    --font-mono: "SF Mono", "Fira Code", "Cascadia Code", Consolas, monospace;
+
+    /* Radii */
+    --r-xs: 6px;
+    --r-sm: 8px;
+    --r-md: 12px;
+    --r-lg: 16px;
+    --r-xl: 20px;
+    --r-2xl: 24px;
+    --r-3xl: 32px;
+    --r-full: 9999px;
+
+    /* Spacing (8px grid) */
+    --sp-1: 4px;
+    --sp-2: 8px;
+    --sp-3: 12px;
+    --sp-4: 16px;
+    --sp-5: 20px;
+    --sp-6: 24px;
+    --sp-8: 32px;
+    --sp-10: 40px;
+    --sp-12: 48px;
+    --sp-16: 64px;
+    --sp-20: 80px;
+    --sp-24: 96px;
+
+    /* Shadows */
+    --shadow-sm: 0 1px 4px rgba(0, 0, 0, 0.35);
+    --shadow-md: 0 4px 20px rgba(0, 0, 0, 0.45);
+    --shadow-lg: 0 8px 40px rgba(0, 0, 0, 0.55);
+    --shadow-glow: 0 0 32px rgba(0, 112, 243, 0.25);
+    --shadow-glow-p: 0 0 32px rgba(121, 40, 202, 0.22);
+
+    /* Section rhythm */
+    --section-pad: 96px;
+
+    --bg-root: #050505;
+    --bg-surface: #0c0c0c;
+    --bg-elevated: #111111;
+    --bg-card: #141414;
+    --bg-overlay: #1a1a1a;
+    --bg-hover: rgba(255, 255, 255, 0.04);
+    --bg-active: rgba(255, 255, 255, 0.07);
+    --bg-input: #0e0e0e;
+    --bg-sidebar: #080808;
+    --bg-glass: rgba(14, 14, 14, 0.85);
+
+    /* Borders */
+    --border-faint: rgba(255, 255, 255, 0.04);
+    --border-subtle: rgba(255, 255, 255, 0.07);
+    --border-default: rgba(255, 255, 255, 0.1);
+    --border-strong: rgba(255, 255, 255, 0.18);
+    --border-focus: rgba(0, 112, 243, 0.7);
+
+    /* Text */
+    --text-primary: #f0f0f0;
+    --text-secondary: #909090;
+    --text-muted: #555555;
+    --text-disabled: #333333;
+    --text-inverse: #050505;
+
+    /* Brand */
+    --accent-blue: #0070f3;
+    --accent-blue-hov: #0085ff;
+    --accent-cyan: #50e3c2;
+    --accent-violet: #7928ca;
+    --accent-pink: #ff0080;
+    --accent-amber: #f9cb28;
+
+    /* Semantic */
+    --success: #3ecf8e;
+    --error: #f04444;
+    --warning: #f5a623;
+    --info: #0070f3;
+
+    /* Soft Semantic */
+    --success-soft: rgba(62, 207, 142, 0.1);
+    --error-soft: rgba(240, 68, 68, 0.1);
+    --warning-soft: rgba(245, 166, 35, 0.1);
+    --info-soft: rgba(0, 112, 243, 0.1);
+
+    /* Brand Gradient */
+    --gradient-brand: linear-gradient(
+        135deg,
+        #007cf0 0%,
+        #00dfd8 30%,
+        #7928ca 65%,
+        #ff0080 100%
+    );
+    --gradient-develop: linear-gradient(90deg, #007cf0, #00dfd8);
+    --gradient-preview: linear-gradient(90deg, #7928ca, #ff0080);
+    --gradient-ship: linear-gradient(90deg, #ff4d4d, #f9cb28);
+    --gradient-msg-own: linear-gradient(145deg, #0070f3 0%, #0050cc 100%);
+    --gradient-glow: radial-gradient(
+        ellipse at center,
+        rgba(0, 112, 243, 0.15),
+        transparent 70%
+    );
+
+    /* Typography */
+    --font-sans: "Inter", -apple-system, BlinkMacSystemFont, sans-serif;
+    --font-mono: "JetBrains Mono", "Fira Code", monospace;
+
+    /* Font Sizes */
+    --text-xs: 11px;
+    --text-sm: 12.5px;
+    --text-base: 13.5px;
+    --text-md: 14.5px;
+    --text-lg: 16px;
+    --text-xl: 18px;
+    --text-2xl: 22px;
+    --text-3xl: 28px;
+    --text-4xl: 40px;
+
+    /* Spacing */
+    --space-1: 4px;
+    --space-2: 8px;
+    --space-3: 12px;
+    --space-4: 16px;
+    --space-5: 20px;
+    --space-6: 24px;
+    --space-8: 32px;
+    --space-10: 40px;
+    --space-12: 48px;
+    --space-16: 64px;
+
+    /* Radius */
+    --radius-xs: 3px;
+    --radius-sm: 6px;
+    --radius-md: 9px;
+    --radius-lg: 13px;
+    --radius-xl: 18px;
+    --radius-2xl: 24px;
+    --radius-full: 9999px;
+
+    /* Bubble radius */
+    --bubble-r: 16px;
+    --bubble-r-sm: 4px;
+
+    /* Shadows */
+    --shadow-xs: 0 1px 2px rgba(0, 0, 0, 0.5);
+    --shadow-sm:
+        0 2px 6px rgba(0, 0, 0, 0.5), 0 0 0 1px rgba(255, 255, 255, 0.04);
+    --shadow-md:
+        0 4px 16px rgba(0, 0, 0, 0.6), 0 0 0 1px rgba(255, 255, 255, 0.05);
+    --shadow-lg:
+        0 8px 32px rgba(0, 0, 0, 0.7), 0 0 0 1px rgba(255, 255, 255, 0.06);
+    --shadow-xl:
+        0 16px 56px rgba(0, 0, 0, 0.8), 0 0 0 1px rgba(255, 255, 255, 0.07);
+    --shadow-glow-blue: 0 0 24px rgba(0, 112, 243, 0.25);
+    --shadow-glow-brand: 0 0 40px rgba(121, 40, 202, 0.2);
+
+    /* Transitions */
+    --dur-fast: 100ms;
+    --dur-base: 180ms;
+    --dur-slow: 300ms;
+    --ease: cubic-bezier(0.16, 1, 0.3, 1);
+    --ease-in: cubic-bezier(0.4, 0, 1, 1);
+    --ease-out: cubic-bezier(0, 0, 0.2, 1);
+
+    /* Layout */
+    --sidebar-w: 290px;
+    --header-h: 54px;
+    --input-h: 70px;
+}
+
+/* ── Reset ── */
+*,
+*::before,
+*::after {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+}
+
+html {
+    height: 100%;
+    font-size: 16px;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    text-rendering: optimizeLegibility;
+}
+
+body {
+    height: 100%;
+    font-family: var(--font-sans);
+    font-size: var(--text-base);
+    color: var(--text-primary);
+    background: var(--bg-root);
+    line-height: 1.5;
+    overflow: hidden;
+}
+
+#root {
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+}
+
+/* ── Scrollbar ── */
+::-webkit-scrollbar {
+    width: 3px;
+    height: 3px;
+}
+::-webkit-scrollbar-track {
+    background: transparent;
+}
+::-webkit-scrollbar-thumb {
+    background: rgba(255, 255, 255, 0.08);
+    border-radius: 99px;
+}
+::-webkit-scrollbar-thumb:hover {
+    background: rgba(255, 255, 255, 0.15);
+}
+* {
+    scrollbar-width: thin;
+    scrollbar-color: rgba(255, 255, 255, 0.08) transparent;
+}
+
+/* ── Selection ── */
+::selection {
+    background: rgba(0, 112, 243, 0.28);
+    color: var(--text-primary);
+}
+
+/* ── Focus ── */
+:focus-visible {
+    outline: 2px solid rgba(0, 112, 243, 0.6);
+    outline-offset: 2px;
+    border-radius: var(--radius-sm);
+}
+
+/* ── Base ── */
+a {
+    color: var(--accent-blue);
+    text-decoration: none;
+}
+img {
+    max-width: 100%;
+    height: auto;
+    display: block;
+}
+button {
+    font-family: var(--font-sans);
+    cursor: pointer;
+    border: none;
+    background: none;
+}
+input,
+textarea {
+    font-family: var(--font-sans);
+}
+
+/* ── Utilities ── */
+.sr-only {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+    border: 0;
+}
+.truncate {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+.mono {
+    font-family: var(--font-mono);
+}
+
+/* ── Gradient text ── */
+.gradient-text {
+    background: var(--gradient-brand);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+}
+
+/* ── Auth mesh background ── */
+.gradient-mesh {
+    background:
+        radial-gradient(
+            ellipse 80% 60% at 15% 40%,
+            rgba(0, 124, 240, 0.12) 0%,
+            transparent 60%
+        ),
+        radial-gradient(
+            ellipse 60% 50% at 85% 20%,
+            rgba(121, 40, 202, 0.1) 0%,
+            transparent 55%
+        ),
+        radial-gradient(
+            ellipse 50% 40% at 55% 85%,
+            rgba(255, 0, 128, 0.07) 0%,
+            transparent 50%
+        ),
+        radial-gradient(
+            ellipse 100% 100% at 50% 50%,
+            rgba(0, 223, 216, 0.04) 0%,
+            transparent 70%
+        ),
+        var(--bg-root);
+}
+
+/* ── Glass effect ── */
+.glass {
+    background: var(--bg-glass);
+    backdrop-filter: blur(20px) saturate(180%);
+    -webkit-backdrop-filter: blur(20px) saturate(180%);
+    border: 1px solid var(--border-subtle);
+}
+
+/* ── Brand gradient line ── */
+.gradient-line {
+    height: 1px;
+    background: linear-gradient(
+        90deg,
+        transparent,
+        rgba(0, 112, 243, 0.5),
+        rgba(121, 40, 202, 0.5),
+        transparent
+    );
+}
+
+@layer base {
+    html {
+        scroll-behavior: smooth;
+        -webkit-font-smoothing: antialiased;
+        -moz-osx-font-smoothing: grayscale;
+    }
+
+    body {
+        @apply bg-canvas text-fg;
+        font-family:
+            -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+
+    ::-webkit-scrollbar {
+        @apply w-1.5 h-1.5;
+    }
+    ::-webkit-scrollbar-track {
+        background: transparent;
+    }
+    ::-webkit-scrollbar-thumb {
+        @apply bg-border rounded-full;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+        @apply bg-fg-subtle;
+    }
+
+    * {
+        @apply selection:bg-accent-muted selection:text-accent-hover;
+    }
+}
+
+@layer components {
+    /* ── Auth card shared styles ── */
+    .auth-layout {
+        @apply min-h-screen flex items-center justify-center p-4 bg-canvas;
+    }
+    .auth-card {
+        @apply w-full max-w-sm bg-canvas-subtle border border-border rounded-lg p-8;
+    }
+
+    /* ── Form field ── */
+    .field-label {
+        @apply block text-xs font-semibold text-fg-subtle uppercase tracking-wider mb-1.5;
+    }
+    .field-input {
+        @apply w-full px-3 py-2 bg-canvas border border-border rounded
+           text-fg placeholder-fg-subtle text-sm outline-none
+           transition-colors focus:border-accent;
+    }
+    .field-input:disabled {
+        @apply opacity-50 cursor-not-allowed;
+    }
+
+    /* ── Buttons ── */
+    .btn-primary {
+        @apply w-full py-2.5 px-4 bg-accent hover:bg-accent-hover
+           text-white font-semibold rounded text-sm transition-colors
+           disabled:opacity-50 disabled:cursor-not-allowed;
+    }
+    .btn-secondary {
+        @apply w-full py-2.5 px-4 bg-canvas-subtle hover:bg-border-muted
+           text-fg border border-border font-medium rounded
+           text-sm transition-colors disabled:opacity-50 disabled:cursor-not-allowed;
+    }
+    .btn-ghost {
+        @apply w-full py-2 text-fg-muted hover:text-fg text-sm
+           transition-colors disabled:opacity-50;
+    }
+
+    /* ── Error / info ── */
+    .msg-error {
+        @apply text-danger text-xs mt-1;
+    }
+    .msg-info {
+        @apply text-accent-hover text-xs mt-1;
+    }
+
+    /* ── Chat layout ── */
+    .chat-page {
+        @apply flex h-screen bg-canvas overflow-hidden;
+    }
+    .chat-main {
+        @apply flex-1 flex flex-col overflow-hidden;
+    }
+    .chat-empty {
+        @apply flex-1 flex items-center justify-center;
+    }
+
+    /* ── Sidebar ── */
+    .sidebar {
+        @apply w-64 min-w-[220px] flex flex-col bg-canvas-subtle
+           border-r border-border overflow-hidden flex-shrink-0;
+    }
+
+    /* ── Message bubbles ── */
+    .bubble-self {
+        @apply bg-accent text-white rounded-2xl rounded-br-sm px-3 py-2;
+    }
+    .bubble-other {
+        @apply bg-border-muted text-fg rounded-2xl rounded-bl-sm px-3 py-2;
+    }
+}
+
+@layer utilities {
+    .text-shimmer {
+        background: linear-gradient(
+            90deg,
+            #e6edf3 0%,
+            #388bfd 40%,
+            #a371f7 60%,
+            #e6edf3 100%
+        );
+        background-size: 200% auto;
+        -webkit-background-clip: text;
+        -webkit-text-fill-color: transparent;
+        background-clip: text;
+        animation: shimmer 4s linear infinite;
+    }
+
+    .glass {
+        background: rgba(22, 27, 34, 0.7);
+        backdrop-filter: blur(12px);
+        -webkit-backdrop-filter: blur(12px);
+    }
+
+    .glow-border {
+        border: 1px solid rgba(31, 111, 235, 0.4);
+        box-shadow: 0 0 16px rgba(31, 111, 235, 0.15);
+    }
+
+    .noise {
+        position: relative;
+    }
+    .noise::after {
+        content: "";
+        position: absolute;
+        inset: 0;
+        background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.04'/%3E%3C/svg%3E");
+        pointer-events: none;
+        border-radius: inherit;
+    }
+}

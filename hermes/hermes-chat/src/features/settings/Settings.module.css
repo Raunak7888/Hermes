@@ -1,0 +1,86 @@
+.root {
+  display: flex;
+  flex-direction: column;
+  gap: 28px;
+  padding: 24px 16px;
+}
+
+.section { display: flex; flex-direction: column; gap: 10px; }
+
+.sectionTitle {
+  font-size: 10px;
+  font-weight: 600;
+  color: var(--text-muted);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  font-family: var(--font-mono);
+  padding: 0 4px;
+}
+
+.profileCard {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 14px 16px;
+  background: var(--bg-elevated);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-xl);
+}
+
+.profileName { font-size: var(--text-md); font-weight: 600; color: var(--text-primary); letter-spacing: -0.02em; }
+.profileEmail { font-size: var(--text-xs); color: var(--text-muted); margin-top: 2px; }
+
+.settingGroup {
+  background: var(--bg-elevated);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-xl);
+  overflow: hidden;
+}
+
+.settingRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 13px 16px;
+  border-bottom: 1px solid var(--border-faint);
+  transition: background var(--dur-fast);
+}
+
+.settingRow:last-child { border-bottom: none; }
+.settingRow:hover { background: var(--bg-hover); }
+
+.settingInfo { display: flex; flex-direction: column; gap: 2px; flex: 1; min-width: 0; }
+.settingLabel { font-size: var(--text-sm); color: var(--text-primary); font-weight: 500; letter-spacing: -0.01em; }
+.settingDesc { font-size: var(--text-xs); color: var(--text-muted); line-height: 1.4; }
+
+/* Toggle */
+.toggle {
+  position: relative;
+  width: 38px;
+  height: 20px;
+  border-radius: var(--radius-full);
+  background: var(--bg-overlay);
+  border: 1px solid var(--border-default);
+  transition: background var(--dur-base), border-color var(--dur-base), box-shadow var(--dur-base);
+  flex-shrink: 0;
+  cursor: pointer;
+}
+
+.toggleOn {
+  background: var(--accent-blue);
+  border-color: var(--accent-blue);
+  box-shadow: 0 0 12px rgba(0,112,243,0.35);
+}
+
+.toggleThumb {
+  position: absolute;
+  top: 2px; left: 2px;
+  width: 14px; height: 14px;
+  border-radius: 50%;
+  background: var(--text-muted);
+  transition: transform var(--dur-base) var(--ease), background var(--dur-base);
+  box-shadow: 0 1px 3px rgba(0,0,0,0.4);
+}
+
+.toggleOn .toggleThumb { transform: translateX(18px); background: #fff; }

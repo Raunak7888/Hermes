@@ -1,0 +1,119 @@
+---
+- name: Apply security hardening to all nodes
+  hosts: k3s_cluster
+  become: true
+  gather_facts: true
+
+  tasks:
+    - name: Harden SSH configuration
+      ansible.builtin.copy:
+        dest: /etc/ssh/sshd_config.d/99-hermes-hardening.conf
+        content: |
+          PermitRootLogin no
+          PasswordAuthentication no
+          PubkeyAuthentication yes
+          AuthorizedKeysFile .ssh/authorized_keys
+          X11Forwarding no
+          AllowTcpForwarding no
+          MaxAuthTries 3
+          ClientAliveInterval 300
+          ClientAliveCountMax 2
+          LoginGraceTime 30
+        mode: "0600"
+      notify: Restart sshd
+
+    - name: Set kernel hardening parameters
+      ansible.posix.sysctl:
+        name: "{{ item.key }}"
+        value: "{{ item.value }}"
+        state: present
+        reload: true
+      loop:
+        - { key: "net.ipv4.conf.all.rp_filter",                   value: "1" }
+        - { key: "net.ipv4.conf.default.rp_filter",               value: "1" }
+        - { key: "net.ipv4.conf.all.accept_source_route",          value: "0" }
+        - { key: "net.ipv4.conf.default.accept_source_route",      value: "0" }
+        - { key: "net.ipv4.conf.all.accept_redirects",             value: "0" }
+        - { key: "net.ipv4.conf.default.accept_redirects",         value: "0" }
+        - { key: "net.ipv4.conf.all.send_redirects",               value: "0" }
+        - { key: "net.ipv4.icmp_echo_ignore_broadcasts",           value: "1" }
+        - { key: "net.ipv4.icmp_ignore_bogus_error_responses",     value: "1" }
+        - { key: "kernel.randomize_va_space",                      value: "2" }
+        - { key: "kernel.dmesg_restrict",                          value: "1" }
+        - { key: "fs.protected_hardlinks",                         value: "1" }
+        - { key: "fs.protected_symlinks",                          value: "1" }
+
+    - name: Restrict core dumps
+      ansible.builtin.copy:
+        dest: /etc/security/limits.d/99-hermes-limits.conf
+        content: |
+          * hard core 0
+          * soft core 0
+        mode: "0644"
+
+    - name: Set file permission on sensitive files
+      ansible.builtin.file:
+        path: "{{ item }}"
+        mode: "0600"
+      loop:
+        - /etc/shadow
+        - /etc/gshadow
+      failed_when: false
+
+    - name: Disable unused filesystems
+      ansible.builtin.copy:
+        dest: /etc/modprobe.d/hermes-disable-fs.conf
+        content: |
+          install cramfs /bin/true
+          install freevxfs /bin/true
+          install jffs2 /bin/true
+          install hfs /bin/true
+          install hfsplus /bin/true
+          install udf /bin/true
+        mode: "0644"
+
+    - name: Remove unnecessary packages
+      ansible.builtin.apt:
+        name:
+          - telnet
+          - rsh-client
+          - rsh-redone-client
+        state: absent
+        purge: true
+      failed_when: false
+
+    - name: Install auditd
+      ansible.builtin.apt:
+        name: auditd
+        state: present
+
+    - name: Configure audit rules
+      ansible.builtin.copy:
+        dest: /etc/audit/rules.d/99-hermes.rules
+        content: |
+          -w /etc/passwd -p wa -k identity
+          -w /etc/shadow -p wa -k identity
+          -w /etc/group -p wa -k identity
+          -w /etc/gshadow -p wa -k identity
+          -w /var/log/auth.log -p wa -k logins
+          -w /etc/sudoers -p wa -k sudo_log
+          -a always,exit -F arch=b64 -S execve -k exec_commands
+        mode: "0640"
+      notify: Restart auditd
+
+    - name: Enable auditd
+      ansible.builtin.systemd:
+        name: auditd
+        enabled: true
+        state: started
+
+  handlers:
+    - name: Restart sshd
+      ansible.builtin.systemd:
+        name: ssh
+        state: restarted
+
+    - name: Restart auditd
+      ansible.builtin.systemd:
+        name: auditd
+        state: restarted

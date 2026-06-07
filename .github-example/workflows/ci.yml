@@ -1,0 +1,531 @@
+name: Hermes CI/CD
+# file: .github/workflows/ci.yml
+on:
+  push:
+    branches:
+      - main
+      - develop
+  pull_request:
+    branches:
+      - main
+  workflow_dispatch:
+    inputs:
+      component:
+        description: "Component to deploy (frontend, backend, all)"
+        required: true
+        default: "all"
+        type: choice
+        options:
+          - frontend
+          - backend
+          - all
+
+env:
+  REGISTRY: docker.io
+  BACKEND_IMAGE: ${{ secrets.DOCKER_HUB_USERNAME }}/hermes-backend
+  FRONTEND_IMAGE: ${{ secrets.DOCKER_HUB_USERNAME }}/hermes-frontend
+  JAVA_VERSION: "17"
+
+# ─────────────────────────────────────────────────────────────
+# JOB 1 — Backend: test + build JAR + push image
+# ─────────────────────────────────────────────────────────────
+jobs:
+  backend-ci:
+    name: Backend CI
+    runs-on: ubuntu-latest
+
+    services:
+      redis:
+        image: redis:7.2-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+
+    steps:
+      - name: "[DEBUG] Print trigger context"
+        run: |
+          echo "Event      : ${{ github.event_name }}"
+          echo "Ref        : ${{ github.ref }}"
+          echo "SHA        : ${{ github.sha }}"
+          echo "Short SHA  : ${GITHUB_SHA::7}"
+          echo "Actor      : ${{ github.actor }}"
+          echo "Repository : ${{ github.repository }}"
+          echo "Runner OS  : ${{ runner.os }}"
+
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: "[DEBUG] Confirm repo structure"
+        run: |
+          echo "PWD: $(pwd)"
+          echo "=== repo root ==="
+          ls -la
+          echo "=== hermes/ ==="
+          ls -la hermes/
+          echo "=== hermes/backend/ ==="
+          ls -la hermes/backend/ || echo "ERROR: hermes/backend not found"
+
+      - name: Set up Java ${{ env.JAVA_VERSION }}
+        uses: actions/setup-java@v4
+        with:
+          java-version: ${{ env.JAVA_VERSION }}
+          distribution: temurin
+          cache: maven
+
+      - name: "[DEBUG] Java version"
+        run: java -version
+
+      - name: Cache Maven local repo
+        uses: actions/cache@v4
+        with:
+          path: ~/.m2/repository
+          key: ${{ runner.os }}-maven-${{ hashFiles('hermes/backend/pom.xml') }}
+          restore-keys: |
+            ${{ runner.os }}-maven-
+
+      - name: Run tests
+        working-directory: hermes/backend
+        run: ./mvnw test -Dspring.profiles.active=test
+        env:
+          SPRING_PROFILES_ACTIVE: test
+          JWT_SECRET: test-secret-key-test-secret-key-test-secret-key
+          MAIL_USERNAME: test@example.com
+          MAIL_PASSWORD: testpassword
+          GOOGLE_CLIENT_ID: test-google-client-id
+          GOOGLE_CLIENT_SECRET: test-google-client-secret
+          REDIS_HOST: localhost
+          REDIS_PORT: 6379
+          REDIS_PASSWORD: ""
+
+      - name: Build JAR (skip tests)
+        working-directory: hermes/backend
+        run: ./mvnw package -DskipTests
+
+      - name: "[DEBUG] Confirm JAR produced"
+        run: |
+          echo "=== target/ contents ==="
+          ls -lh hermes/backend/target/*.jar 2>/dev/null || echo "ERROR: no jar found"
+
+      - name: Upload JAR artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: backend-jar
+          path: hermes/backend/target/*.jar
+          retention-days: 1
+
+      - name: Set up Docker Buildx
+        if: github.ref == 'refs/heads/main'
+        uses: docker/setup-buildx-action@v3
+
+      - name: Log in to Docker Hub
+        if: github.ref == 'refs/heads/main'
+        uses: docker/login-action@v3
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ secrets.DOCKER_HUB_USERNAME }}
+          password: ${{ secrets.DOCKER_HUB_TOKEN }}
+
+      - name: Extract short SHA
+        if: github.ref == 'refs/heads/main'
+        id: vars
+        run: |
+          SHORT_SHA="${GITHUB_SHA::7}"
+          echo "short_sha=${SHORT_SHA}" >> "$GITHUB_OUTPUT"
+          echo "[DEBUG] short_sha=${SHORT_SHA}"
+          echo "[DEBUG] image tag: ${{ env.BACKEND_IMAGE }}:sha-${SHORT_SHA}"
+
+      - name: Build and push backend image
+        if: github.ref == 'refs/heads/main'
+        uses: docker/build-push-action@v5
+        with:
+          context: hermes/backend
+          file: hermes/backend/Dockerfile
+          push: true
+          tags: |
+            ${{ env.BACKEND_IMAGE }}:sha-${{ steps.vars.outputs.short_sha }}
+            ${{ env.BACKEND_IMAGE }}:latest
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      - name: "[DEBUG] Confirm backend image pushed"
+        if: github.ref == 'refs/heads/main'
+        run: |
+          echo "Pushed: ${{ env.BACKEND_IMAGE }}:sha-${{ steps.vars.outputs.short_sha }}"
+          echo "Pushed: ${{ env.BACKEND_IMAGE }}:latest"
+
+# ─────────────────────────────────────────────────────────────
+# JOB 2 — Frontend: lint + build + push image
+# ─────────────────────────────────────────────────────────────
+  frontend-ci:
+    name: Frontend CI
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: "[DEBUG] Print trigger context"
+        run: |
+          echo "Event      : ${{ github.event_name }}"
+          echo "Ref        : ${{ github.ref }}"
+          echo "SHA        : ${{ github.sha }}"
+          echo "Short SHA  : ${GITHUB_SHA::7}"
+
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: "[DEBUG] Confirm repo structure"
+        run: |
+          echo "PWD: $(pwd)"
+          echo "=== hermes/hermes-chat/ ==="
+          ls -la hermes/hermes-chat/ || echo "ERROR: hermes/hermes-chat not found"
+          echo "=== hermes/frontend/ ==="
+          ls -la hermes/frontend/ || echo "ERROR: hermes/frontend not found"
+
+      - name: Setup Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: npm
+          cache-dependency-path: hermes/hermes-chat/package-lock.json
+
+      - name: "[DEBUG] Node/npm versions"
+        run: node -v && npm -v
+
+      - name: Install dependencies
+        working-directory: hermes/hermes-chat
+        run: npm ci
+
+      - name: "[DEBUG] Installed packages count"
+        working-directory: hermes/hermes-chat
+        run: |
+         echo "node_modules entries: $(ls node_modules | wc -l)"
+
+      - name: Lint
+        working-directory: hermes/hermes-chat
+        run: npm run lint
+
+      - name: Build
+        working-directory: hermes/hermes-chat
+        run: npm run build
+        env:
+          VITE_API_BASE_URL: ${{ secrets.VITE_API_BASE_URL }}
+          VITE_WS_URL: ${{ secrets.VITE_WS_URL }}
+
+      - name: "[DEBUG] Confirm dist produced"
+        run: |
+          echo "=== dist/ contents ==="
+          ls -lh hermes/hermes-chat/dist/ 2>/dev/null || echo "ERROR: dist/ not found"
+          du -sh hermes/hermes-chat/dist/ 2>/dev/null || true
+
+      - name: Upload build artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: frontend-dist
+          path: hermes/hermes-chat/dist/
+          retention-days: 1
+
+      - name: Set up Docker Buildx
+        if: github.ref == 'refs/heads/main'
+        uses: docker/setup-buildx-action@v3
+
+      - name: Log in to Docker Hub
+        if: github.ref == 'refs/heads/main'
+        uses: docker/login-action@v3
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ secrets.DOCKER_HUB_USERNAME }}
+          password: ${{ secrets.DOCKER_HUB_TOKEN }}
+
+      - name: Extract short SHA
+        if: github.ref == 'refs/heads/main'
+        id: vars
+        run: |
+          SHORT_SHA="${GITHUB_SHA::7}"
+          echo "short_sha=${SHORT_SHA}" >> "$GITHUB_OUTPUT"
+          echo "[DEBUG] short_sha=${SHORT_SHA}"
+          echo "[DEBUG] image tag: ${{ env.FRONTEND_IMAGE }}:sha-${SHORT_SHA}"
+
+      - name: Build and push frontend image
+        if: github.ref == 'refs/heads/main'
+        uses: docker/build-push-action@v5
+        with:
+          context: hermes
+          file: hermes/frontend/Dockerfile
+          push: true
+          tags: |
+            ${{ env.FRONTEND_IMAGE }}:sha-${{ steps.vars.outputs.short_sha }}
+            ${{ env.FRONTEND_IMAGE }}:latest
+          build-args: |
+            VITE_API_BASE_URL=${{ secrets.VITE_API_BASE_URL }}
+            VITE_WS_URL=${{ secrets.VITE_WS_URL }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      - name: "[DEBUG] Confirm frontend image pushed"
+        if: github.ref == 'refs/heads/main'
+        run: |
+          echo "Pushed: ${{ env.FRONTEND_IMAGE }}:sha-${{ steps.vars.outputs.short_sha }}"
+          echo "Pushed: ${{ env.FRONTEND_IMAGE }}:latest"
+
+# ─────────────────────────────────────────────────────────────
+# JOB 3 — Deploy: only runs on main after both CI jobs pass
+# ─────────────────────────────────────────────────────────────
+  deploy:
+    name: Deploy to Production
+    needs: [backend-ci, frontend-ci]
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    environment: production
+
+    steps:
+      - name: "[DEBUG] Deploy context"
+        run: |
+          echo "Event      : ${{ github.event_name }}"
+          echo "SHA        : ${{ github.sha }}"
+          echo "Short SHA  : ${GITHUB_SHA::7}"
+          echo "Component  : ${{ github.event.inputs.component || 'all' }}"
+          echo "Runner user: $(whoami)"
+
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: "[DEBUG] Confirm repo structure post-checkout"
+        run: |
+          echo "PWD: $(pwd)"
+          ls -la hermes/k8s/ || echo "ERROR: hermes/k8s not found"
+          ls -la hermes/scripts/ || echo "ERROR: hermes/scripts not found"
+
+      - name: Setup kubectl v1.30.2
+        uses: azure/setup-kubectl@v4
+        with:
+          version: "v1.30.2"
+
+      - name: "[DEBUG] kubectl version"
+        run: kubectl version --client
+
+      - name: Configure kubectl
+        run: |
+          echo "[DEBUG] Decoding KUBECONFIG_BASE64..."
+          mkdir -p ~/.kube
+          echo "${{ secrets.KUBECONFIG_BASE64 }}" | base64 -d > ~/.kube/config
+          # sed -i "s#https://127.0.0.1:6443#https://${{ secrets.VM1_EXTERNAL_IP }}:6443#g" ~/.kube/config
+          chmod 600 ~/.kube/config
+          echo "[DEBUG] kubeconfig written ($(wc -c < ~/.kube/config) bytes)"
+
+      - name: Debug kubeconfig
+        run: |
+          SERVER=$(kubectl config view --raw --minify -o jsonpath='{.clusters[0].cluster.server}')
+
+          HOST=$(echo "$SERVER" | sed 's#https://##' | cut -d: -f1)
+
+          echo "IP octets:"
+          echo "$HOST" | tr '.' '\n'
+          echo "Expected external IP: ${{ secrets.VM1_EXTERNAL_IP }}"
+
+      - name: Cluster connectivity check
+        run: |
+          set -e
+
+          SERVER=$(kubectl config view --raw --minify -o jsonpath='{.clusters[0].cluster.server}')
+          HOST=$(echo "$SERVER" | sed 's#https://##' | cut -d: -f1)
+
+          echo "Testing TCP connection to $HOST:6443"
+
+          if timeout 10 bash -c "cat < /dev/null > /dev/tcp/$HOST/6443"; then
+            echo "✓ TCP connectivity OK"
+          else
+            echo "::error::Cannot reach Kubernetes API at $HOST:6443"
+            exit 1
+          fi
+
+          echo "Testing Kubernetes API..."
+
+          kubectl get nodes --request-timeout=30s
+
+          echo "✓ Kubernetes API reachable"
+
+      - name: "[DEBUG] Cluster connectivity check"
+        run: |
+          echo "=== kubectl cluster-info ==="
+          kubectl cluster-info || echo "WARNING: cluster unreachable — check KUBECONFIG_BASE64 and VM firewall (port 6443)"
+          echo "=== kubectl get nodes ==="
+          kubectl get nodes --request-timeout=30s || echo "WARNING: could not list nodes"
+
+      - name: Install apache2-utils (htpasswd)
+        run: |
+          echo "[DEBUG] Installing apache2-utils..."
+          sudo apt-get update -qq
+          sudo apt-get install -y apache2-utils -qq
+          echo "[DEBUG] htpasswd: $(htpasswd 2>&1 | head -1)"
+
+      - name: Inject all K8s secrets
+        env:
+          JWT_SECRET: ${{ secrets.JWT_SECRET }}
+          MAIL_USERNAME: ${{ secrets.MAIL_USERNAME }}
+          MAIL_PASSWORD: ${{ secrets.MAIL_PASSWORD }}
+          GOOGLE_CLIENT_ID: ${{ secrets.GOOGLE_CLIENT_ID }}
+          GOOGLE_CLIENT_SECRET: ${{ secrets.GOOGLE_CLIENT_SECRET }}
+          MYSQL_DATABASE: hermesdb
+          MYSQL_USER: hermes_user
+          MYSQL_PASSWORD: ${{ secrets.MYSQL_PASSWORD }}
+          MYSQL_ROOT_PASSWORD: ${{ secrets.MYSQL_ROOT_PASSWORD }}
+          REDIS_PASSWORD: ${{ secrets.REDIS_PASSWORD }}
+          GRAFANA_ADMIN_USER: ${{ secrets.GRAFANA_ADMIN_USER }}
+          GRAFANA_ADMIN_PASSWORD: ${{ secrets.GRAFANA_ADMIN_PASSWORD }}
+          PROMETHEUS_BASIC_AUTH_USER: ${{ secrets.PROMETHEUS_BASIC_AUTH_USER }}
+          PROMETHEUS_BASIC_AUTH_PASSWORD: ${{ secrets.PROMETHEUS_BASIC_AUTH_PASSWORD }}
+        run: |
+          echo "[DEBUG] Running inject-secrets.sh..."
+          chmod +x hermes/scripts/inject-secrets.sh
+          hermes/scripts/inject-secrets.sh
+          echo "[DEBUG] inject-secrets.sh exit code: $?"
+
+      - name: Substitute placeholders in manifests
+        run: |
+          SHORT_SHA="${GITHUB_SHA::7}"
+          echo "[DEBUG] VM IP     : ${{ secrets.VM1_EXTERNAL_IP }}"
+          echo "[DEBUG] Docker Hub: ${{ secrets.DOCKER_HUB_USERNAME }}"
+          echo "[DEBUG] Short SHA : ${SHORT_SHA}"
+
+          for f in hermes/k8s/configmaps.yaml hermes/k8s/ingress.yaml hermes/k8s/grafana-deployment.yaml; do
+            if [[ -f "$f" ]]; then
+              sed -i "s/NIP_IO_IP/${{ secrets.VM1_EXTERNAL_IP }}/g" "$f"
+              echo "[DEBUG] patched NIP_IO_IP in $f"
+            else
+              echo "[WARN] not found: $f"
+            fi
+          done
+
+          sed -i "s/GITHUB_ORG_PLACEHOLDER/${{ secrets.DOCKER_HUB_USERNAME }}/g" hermes/k8s/backend-deployment.yaml
+          sed -i "s/GITHUB_ORG_PLACEHOLDER/${{ secrets.DOCKER_HUB_USERNAME }}/g" hermes/k8s/frontend-deployment.yaml
+          sed -i "s|:latest|:sha-${SHORT_SHA}|g" hermes/k8s/backend-deployment.yaml
+          sed -i "s|:latest|:sha-${SHORT_SHA}|g" hermes/k8s/frontend-deployment.yaml
+
+          echo "=== backend image line ==="
+          grep "image:" hermes/k8s/backend-deployment.yaml || true
+          echo "=== frontend image line ==="
+          grep "image:" hermes/k8s/frontend-deployment.yaml || true
+
+      - name: Apply namespaces
+        run: |
+          echo "[DEBUG] Applying namespaces..."
+          kubectl apply -f hermes/k8s/namespaces.yaml 
+          echo "[DEBUG] Namespaces:"
+          kubectl get namespaces
+
+      - name: Apply PVCs and network policies
+        run: |
+          kubectl apply -f hermes/k8s/persistent-volume-claims.yaml 
+          kubectl apply -f hermes/k8s/network-policies.yaml 
+          echo "[DEBUG] PVCs and network policies applied"
+
+      - name: Apply configmaps
+        run: |
+          kubectl apply -f hermes/k8s/configmaps.yaml 
+          echo "[DEBUG] ConfigMaps:"
+          kubectl get configmaps -n hermes 2>/dev/null || true
+
+      - name: Create K8s secrets
+        env:
+          GRAFANA_ADMIN_USER: ${{ secrets.GRAFANA_ADMIN_USER }}
+          GRAFANA_ADMIN_PASSWORD: ${{ secrets.GRAFANA_ADMIN_PASSWORD }}
+          PROMETHEUS_BASIC_AUTH_USER: ${{ secrets.PROMETHEUS_BASIC_AUTH_USER }}
+          PROMETHEUS_BASIC_AUTH_PASSWORD: ${{ secrets.PROMETHEUS_BASIC_AUTH_PASSWORD }}
+        run: |
+          kubectl create secret generic grafana-secrets \
+            --namespace=monitoring \
+            --from-literal=GF_SECURITY_ADMIN_USER="${GRAFANA_ADMIN_USER}" \
+            --from-literal=GF_SECURITY_ADMIN_PASSWORD="${GRAFANA_ADMIN_PASSWORD}" \
+            --dry-run=client -o yaml | kubectl apply -f -
+          echo "[DEBUG] grafana-secrets applied"
+
+          HTPASSWD_HASH=$(htpasswd -nb "${PROMETHEUS_BASIC_AUTH_USER}" "${PROMETHEUS_BASIC_AUTH_PASSWORD}")
+          kubectl create secret generic monitoring-basic-auth \
+            --namespace=monitoring \
+            --from-literal=auth="${HTPASSWD_HASH}" \
+            --dry-run=client -o yaml | kubectl apply -f -
+          echo "[DEBUG] monitoring-basic-auth applied"
+
+          echo "=== Secrets in monitoring ==="
+          kubectl get secrets -n monitoring 2>/dev/null || true
+
+      - name: Deploy MySQL
+        if: github.event.inputs.component != 'frontend'
+        run: |
+          kubectl apply -f hermes/k8s/mysql-deployment.yaml 
+          kubectl rollout status deployment/mysql -n hermes --timeout=300s
+          kubectl get pods -n hermes -l app=mysql
+
+      - name: Deploy Redis
+        if: github.event.inputs.component != 'frontend'
+        run: |
+          kubectl apply -f hermes/k8s/redis-deployment.yaml 
+          kubectl rollout status deployment/redis -n hermes --timeout=120s
+          kubectl get pods -n hermes -l app=redis
+
+      - name: Deploy Backend
+        if: github.event.inputs.component != 'frontend'
+        run: |
+          kubectl apply -f hermes/k8s/backend-deployment.yaml 
+          kubectl rollout status deployment/backend -n hermes --timeout=300s
+          kubectl get pods -n hermes -l app=backend
+          echo "=== Backend pod describe ==="
+          kubectl describe pod -n hermes -l app=backend 2>/dev/null | head -60 || true
+
+      - name: Deploy nginx ingress controller
+        if: github.event.inputs.component != 'backend'
+        run: |
+          kubectl apply -f hermes/k8s/nginx-ingress-controller.yaml 
+          kubectl wait --for=condition=ready pod \
+            -l app.kubernetes.io/name=ingress-nginx \
+            -n ingress-nginx --timeout=180s
+          kubectl get pods -n ingress-nginx
+
+      - name: Apply cert-manager issuers
+        if: github.event.inputs.component != 'backend'
+        run: |
+          kubectl apply -f hermes/k8s/cert-manager.yaml 
+          echo "[DEBUG] cert-manager applied"
+
+      - name: Deploy Frontend
+        if: github.event.inputs.component != 'backend'
+        run: |
+          kubectl apply -f hermes/k8s/frontend-deployment.yaml 
+          kubectl rollout status deployment/frontend -n hermes --timeout=180s
+          kubectl get pods -n hermes -l app=frontend
+
+    
+
+      - name: Deploy Prometheus
+        if: github.event.inputs.component == 'all' || github.event_name == 'push'
+        run: |
+          kubectl apply -f hermes/k8s/prometheus-deployment.yaml 
+          kubectl rollout status deployment/prometheus -n monitoring --timeout=180s
+          kubectl get pods -n monitoring -l app=prometheus
+
+      - name: Deploy Grafana
+        if: github.event.inputs.component == 'all' || github.event_name == 'push'
+        run: |
+          kubectl apply -f hermes/k8s/grafana-deployment.yaml 
+          kubectl rollout status deployment/grafana -n monitoring --timeout=180s
+          kubectl get pods -n monitoring -l app=grafana
+
+      - name: Deploy Prometheus Adapter
+        if: github.event.inputs.component == 'all' || github.event_name == 'push'
+        run: |
+          kubectl apply -f hermes/k8s/prometheus-adapter.yaml 
+          kubectl rollout status deployment/prometheus-adapter -n monitoring --timeout=180s
+
+      - name: Apply HPA
+        if: github.event.inputs.component == 'all' || github.event_name == 'push'
+        run: |
+          kubectl apply -f hermes/k8s/hpa.yaml 
+          kubectl get hpa -A
+
+      - name: Apply ingress rules
+        run: |
+          kubectl apply -f hermes/k8s/ingress.yaml 
+          kubectl get ingress -A
+

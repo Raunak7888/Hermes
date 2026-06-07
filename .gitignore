@@ -1,0 +1,112 @@
+# Secrets
+secret.env
+.env
+*.env
+!secret.env.example
+
+# Terraform
+terraform/.terraform/
+terraform/*.tfstate
+terraform/*.tfstate.backup
+terraform/.terraform.lock.hcl
+terraform/gcp-key.json
+
+# Kubeconfig
+kubeconfig.yaml
+*.kubeconfig
+
+# Java
+hermes/backend/target/
+*.class
+*.jar
+*.war
+
+# Node
+hermes/hermes-chat/node_modules/
+hermes/hermes-chat/dist/
+hermes/hermes-landing/node_modules/
+hermes/hermes-landing/dist/
+
+# IDE
+backend/.idea/
+*.iml
+.vscode/
+*.swp
+*.swo
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Docker
+*.log
+backend/.idea/
+# Ansible
+ansible/*.retry
+ansible/inventory/hosts.initerraform/gcp-key.json
+/hermes/backend/.mvn/*
+/hermes/backend/target/*
+/hermes/hermes-chat/dist/*
+/hermes/hermes-chat/node_modules/*
+package-lock.json
+/hermes/backend/.idea/*
+terraform.tfvars
+Reminder.txt
+terraform.tfstate.backup
+tfplan
+.terraform/
+sourcecode.txt
+ssss.sh
+
+# ─── Java / Maven ─────────────────────────────────────────────────────────────
+target/
+*.jar
+*.class
+*.war
+*.ear
+
+# ─── Node / Frontend ──────────────────────────────────────────────────────────
+node_modules/
+dist/
+.npm/
+tsconfig.tsbuildinfo
+tsconfig.node.tsbuildinfo
+vite.config.d.ts
+vite.config.js
+
+# ─── Environment files ────────────────────────────────────────────────────────
+.env
+.env.*
+!.env.example
+
+# ─── Terraform ────────────────────────────────────────────────────────────────
+hermes/terraform/.terraform/
+hermes/terraform/terraform.tfstate
+hermes/terraform/terraform.tfstate.backup
+hermes/terraform/terraform.tfvars
+hermes/terraform/tfplan
+hermes/terraform/.terraform.lock.hcl
+
+# Root level tfstate (shouldn't exist but just in case)
+terraform.tfstate
+terraform.tfstate.backup
+
+# ─── Secrets / Scripts with real values ───────────────────────────────────────
+hermes/scripts/secrets.sh
+hermes/ss.sh
+hermes/sss.sh
+hermes/ssss.sh
+
+# ─── Misc junk files ──────────────────────────────────────────────────────────
+sourcecode.txt
+hermes/sourcecode.txt
+Reminder.txt
+
+# ─── IDE ──────────────────────────────────────────────────────────────────────
+.idea/
+.vscode/
+*.iml
+
+# ─── OS ───────────────────────────────────────────────────────────────────────
+.DS_Store
+Thumbs.db

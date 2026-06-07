@@ -1,0 +1,47 @@
+.toast {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 12px 14px;
+  border-radius: var(--radius-lg);
+  border: 1px solid var(--border-subtle);
+  box-shadow: var(--shadow-lg);
+  background: var(--bg-card);
+  min-width: 280px;
+  max-width: 380px;
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  position: relative;
+  overflow: hidden;
+}
+
+/* Colored left accent */
+.toast::before {
+  content: '';
+  position: absolute;
+  left: 0; top: 0; bottom: 0;
+  width: 3px;
+  border-radius: var(--radius-xs) 0 0 var(--radius-xs);
+}
+
+.success::before { background: var(--success); }
+.error::before   { background: var(--error); }
+.info::before    { background: var(--accent-blue); }
+.warning::before { background: var(--warning); }
+
+.icon { display: flex; flex-shrink: 0; margin-top: 1px; }
+.message { flex: 1; font-size: var(--text-sm); color: var(--text-primary); line-height: 1.45; }
+
+.dismiss {
+  display: flex; align-items: center; justify-content: center;
+  flex-shrink: 0; width: 18px; height: 18px; margin-top: 1px;
+  border-radius: var(--radius-xs);
+  color: var(--text-muted);
+  transition: color var(--dur-fast), background var(--dur-fast);
+}
+.dismiss:hover { background: var(--bg-hover); color: var(--text-primary); }
+
+.success .icon { color: var(--success); }
+.error   .icon { color: var(--error);   }
+.info    .icon { color: var(--accent-blue); }
+.warning .icon { color: var(--warning); }

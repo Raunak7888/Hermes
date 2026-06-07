@@ -1,0 +1,248 @@
+---
+- name: Install k3s server on VM1
+  hosts: vm1
+  become: true
+  gather_facts: true
+
+  tasks:
+    - name: Open k3s API port in UFW
+      community.general.ufw:
+        rule: allow
+        port: "6443"
+        proto: tcp
+
+    - name: Open flannel VXLAN port in UFW
+      community.general.ufw:
+        rule: allow
+        port: "8472"
+        proto: udp
+
+    - name: Open kubelet port in UFW
+      community.general.ufw:
+        rule: allow
+        port: "10250"
+        proto: tcp
+
+    - name: Open NodePort TCP range
+      community.general.ufw:
+        rule: allow
+        port: "30000:32767"
+        proto: tcp
+
+    - name: Open NodePort UDP range
+      community.general.ufw:
+        rule: allow
+        port: "30000:32767"
+        proto: udp
+
+    - name: Open HTTP/HTTPS ports
+      community.general.ufw:
+        rule: allow
+        port: "{{ item }}"
+        proto: tcp
+      loop:
+        - "80"
+        - "443"
+
+    - name: Install k3s server
+      ansible.builtin.shell: |
+        curl -sfL https://get.k3s.io | \
+        INSTALL_K3S_VERSION="{{ k3s_version }}" \
+        sh -s - server \
+        --node-name=hermes-vm1 \
+        --tls-san={{ vm1_external_ip }} \
+        {{ k3s_server_args }}
+      args:
+        creates: /usr/local/bin/k3s
+
+    - name: Wait for node token
+      ansible.builtin.wait_for:
+        path: /var/lib/rancher/k3s/server/node-token
+        timeout: 180
+
+    - name: Read node token
+      ansible.builtin.slurp:
+        src: /var/lib/rancher/k3s/server/node-token
+      register: k3s_token_raw
+
+    - name: Store node token
+      ansible.builtin.set_fact:
+        k3s_node_token: "{{ k3s_token_raw.content | b64decode | trim }}"
+
+    - name: Wait for API server
+      ansible.builtin.wait_for:
+        host: 127.0.0.1
+        port: 6443
+        timeout: 180
+
+    - name: Create kube directory
+      ansible.builtin.file:
+        path: /home/hermes/.kube
+        state: directory
+        owner: hermes
+        group: hermes
+        mode: "0700"
+
+    - name: Copy kubeconfig
+      ansible.builtin.copy:
+        src: /etc/rancher/k3s/k3s.yaml
+        dest: /home/hermes/.kube/config
+        remote_src: true
+        owner: hermes
+        group: hermes
+        mode: "0600"
+
+    - name: Update kubeconfig server endpoint
+      ansible.builtin.replace:
+        path: /home/hermes/.kube/config
+        regexp: 'https://127.0.0.1:6443'
+        replace: 'https://{{ vm1_external_ip }}:6443'
+
+    - name: Label VM1
+      ansible.builtin.command: >
+        /usr/local/bin/kubectl label node hermes-vm1
+        role=frontend role=monitoring --overwrite
+      environment:
+        KUBECONFIG: /etc/rancher/k3s/k3s.yaml
+
+    - name: Create manifests directory
+      ansible.builtin.file:
+        path: /home/hermes/k8s
+        state: directory
+        owner: hermes
+        group: hermes
+        mode: "0755"
+
+- name: Install k3s agent on VM2
+  hosts: vm2
+  become: true
+  gather_facts: true
+
+  tasks:
+    - name: Open flannel VXLAN port
+      community.general.ufw:
+        rule: allow
+        port: "8472"
+        proto: udp
+
+    - name: Open kubelet port
+      community.general.ufw:
+        rule: allow
+        port: "10250"
+        proto: tcp
+
+    - name: Install k3s agent
+      ansible.builtin.shell: |
+        curl -sfL https://get.k3s.io | \
+        INSTALL_K3S_VERSION="{{ k3s_version }}" \
+        K3S_URL="https://{{ vm1_private_ip }}:6443" \
+        K3S_TOKEN="{{ hostvars['hermes-vm1']['k3s_node_token'] }}" \
+        sh -s - agent \
+        --node-name=hermes-vm2 \
+        --node-label=role=backend \
+        --node-label=role=database
+      args:
+        creates: /usr/local/bin/k3s
+
+    - name: Wait for agent service
+      ansible.builtin.service_facts:
+
+    - name: Ensure k3s-agent is running
+      ansible.builtin.systemd:
+        name: k3s-agent
+        state: started
+        enabled: true
+
+- name: Verify cluster on VM1
+  hosts: vm1
+  become: true
+  gather_facts: false
+
+  tasks:
+    - name: Wait until both nodes are Ready
+      ansible.builtin.shell: |
+        /usr/local/bin/kubectl get nodes --no-headers | awk '{print $2}' | grep -c "^Ready$" || true
+      register: ready_count
+      retries: 24
+      delay: 15
+      until: ready_count.stdout | int >= 2
+      environment:
+        KUBECONFIG: /etc/rancher/k3s/k3s.yaml
+
+    - name: Install Helm
+      ansible.builtin.shell: |
+        curl -fsSL https://raw.githubusercontent.com/helm/helm/main/scripts/get-helm-3 | \
+        DESIRED_VERSION="{{ helm_version }}" bash
+      args:
+        creates: /usr/local/bin/helm
+
+    - name: Install cert-manager CRDs
+      ansible.builtin.command: >
+        kubectl apply -f
+        https://github.com/cert-manager/cert-manager/releases/download/{{ cert_manager_version }}/cert-manager.crds.yaml
+      environment:
+        KUBECONFIG: /etc/rancher/k3s/k3s.yaml
+
+    - name: Add cert-manager repo
+      ansible.builtin.command: >
+        helm repo add jetstack https://charts.jetstack.io
+      changed_when: false
+
+    - name: Update Helm repos
+      ansible.builtin.command: helm repo update
+      changed_when: false
+
+    - name: Install cert-manager
+      ansible.builtin.command: >
+        helm upgrade --install cert-manager jetstack/cert-manager
+        --namespace cert-manager
+        --create-namespace
+        --version {{ cert_manager_version }}
+        --set installCRDs=false
+        --wait
+        --timeout 5m
+      environment:
+        KUBECONFIG: /etc/rancher/k3s/k3s.yaml
+
+    - name: Wait for cert-manager
+      ansible.builtin.command: >
+        kubectl wait
+        --for=condition=ready
+        pod
+        -l app.kubernetes.io/instance=cert-manager
+        -n cert-manager
+        --timeout=300s
+      environment:
+        KUBECONFIG: /etc/rancher/k3s/k3s.yaml
+
+    - name: Install metrics-server
+      ansible.builtin.command: >
+        kubectl apply -f
+        https://github.com/kubernetes-sigs/metrics-server/releases/download/{{ metrics_server_version }}/components.yaml
+      environment:
+        KUBECONFIG: /etc/rancher/k3s/k3s.yaml
+
+    - name: Add kubelet-insecure-tls to metrics-server
+      ansible.builtin.shell: |
+        kubectl -n kube-system get deployment metrics-server -o yaml | \
+        grep -q -- '--kubelet-insecure-tls' || \
+        kubectl patch deployment metrics-server \
+        -n kube-system \
+        --type=json \
+        -p='[
+          {
+            "op":"add",
+            "path":"/spec/template/spec/containers/0/args/-",
+            "value":"--kubelet-insecure-tls"
+          }
+        ]'
+      environment:
+        KUBECONFIG: /etc/rancher/k3s/k3s.yaml
+
+    - name: Wait for metrics-server rollout
+      ansible.builtin.command: >
+        kubectl rollout status deployment/metrics-server
+        -n kube-system
+        --timeout=300s
+      environment:
+        KUBECONFIG: /etc/rancher/k3s/k3s.yaml

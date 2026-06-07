@@ -1,0 +1,35 @@
+# ── Versions ──────────────────────────────────────────────────────────────────
+k3s_version: "v1.30.2+k3s1"
+helm_version: "v3.15.2"
+cert_manager_version: "v1.14.5"
+metrics_server_version: "v0.7.1"
+prometheus_adapter_version: "v0.12.0"
+
+# ── Cluster ────────────────────────────────────────────────────────────────────
+k3s_server_args: >-
+  --disable traefik
+  --disable servicelb
+  --flannel-backend=vxlan
+  --node-label=role=frontend
+  --node-label=role=monitoring
+  --write-kubeconfig-mode=644
+  --kube-apiserver-arg=anonymous-auth=false
+
+# ── Application ────────────────────────────────────────────────────────────────
+# Set these via --extra-vars or environment before running playbooks
+# vm1_external_ip: ""     # required
+# vm2_external_ip: ""     # required
+# github_org: ""          # required
+
+# ── Swap ──────────────────────────────────────────────────────────────────────
+swap_file_path: /swapfile
+swap_size_mb: 1024
+
+# ── Sysctl ────────────────────────────────────────────────────────────────────
+sysctl_settings:
+  net.ipv4.ip_forward: 1
+  net.bridge.bridge-nf-call-iptables: 1
+  net.bridge.bridge-nf-call-ip6tables: 1
+  vm.swappiness: 10
+  fs.inotify.max_user_watches: 524288
+  fs.inotify.max_user_instances: 512

@@ -1,0 +1,67 @@
+.createGroup { padding: 0; }
+
+.createGroupBody {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 20px 24px;
+}
+
+.memberSearch { display: flex; flex-direction: column; gap: 8px; }
+
+.memberList {
+  list-style: none;
+  background: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-lg);
+  max-height: 200px;
+  overflow-y: auto;
+  padding: 4px;
+}
+
+.memberItem {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 7px 10px;
+  border-radius: var(--radius-sm);
+  transition: background var(--dur-fast);
+  text-align: left;
+}
+
+.memberItem:hover { background: var(--bg-hover); }
+.memberItemSelected { background: var(--info-soft); }
+
+.memberName { font-size: var(--text-sm); color: var(--text-primary); flex: 1; letter-spacing: -0.01em; }
+
+.selectedMembers { display: flex; flex-direction: column; gap: 8px; }
+
+.selectedLabel {
+  font-size: 10.5px;
+  color: var(--text-muted);
+  font-family: var(--font-mono);
+  letter-spacing: 0.04em;
+}
+
+.selectedList { display: flex; flex-wrap: wrap; gap: 6px; }
+
+.selectedChip {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px 4px 6px;
+  background: var(--bg-elevated);
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-full);
+  font-size: var(--text-xs);
+  color: var(--text-secondary);
+}
+
+.createGroupFooter {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  padding: 14px 24px 20px;
+  border-top: 1px solid var(--border-faint);
+}

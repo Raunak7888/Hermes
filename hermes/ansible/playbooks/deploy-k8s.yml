@@ -1,0 +1,161 @@
+---
+- name: Deploy Hermes to Kubernetes
+  hosts: vm1
+  become: true
+  gather_facts: false
+
+  vars:
+    k8s_src: "../../k8s"
+    k8s_dest: /home/hermes/k8s
+    kubeconfig: /etc/rancher/k3s/k3s.yaml
+
+  tasks:
+    - name: Ensure k8s manifest directory exists
+      ansible.builtin.file:
+        path: "{{ k8s_dest }}"
+        state: directory
+        owner: hermes
+        group: hermes
+        mode: "0755"
+
+    - name: Copy all k8s manifests to VM1
+      ansible.builtin.copy:
+        src: "{{ k8s_src }}/"
+        dest: "{{ k8s_dest }}/"
+        owner: hermes
+        group: hermes
+        mode: "0644"
+
+    - name: Apply namespaces
+      ansible.builtin.command: kubectl apply -f {{ k8s_dest }}/namespaces.yaml
+      environment:
+        KUBECONFIG: "{{ kubeconfig }}"
+
+    - name: Apply storage class
+      ansible.builtin.command: kubectl apply -f {{ k8s_dest }}/storage-class.yaml
+      environment:
+        KUBECONFIG: "{{ kubeconfig }}"
+
+    - name: Apply PVCs
+      ansible.builtin.command: kubectl apply -f {{ k8s_dest }}/persistent-volume-claims.yaml
+      environment:
+        KUBECONFIG: "{{ kubeconfig }}"
+
+    - name: Apply network policies
+      ansible.builtin.command: kubectl apply -f {{ k8s_dest }}/network-policies.yaml
+      environment:
+        KUBECONFIG: "{{ kubeconfig }}"
+
+    - name: Apply configmaps
+      ansible.builtin.command: kubectl apply -f {{ k8s_dest }}/configmaps.yaml
+      environment:
+        KUBECONFIG: "{{ kubeconfig }}"
+
+    - name: Apply nginx ingress controller
+      ansible.builtin.command: kubectl apply -f {{ k8s_dest }}/nginx-ingress-controller.yaml
+      environment:
+        KUBECONFIG: "{{ kubeconfig }}"
+
+    - name: Wait for nginx ingress controller to be ready
+      ansible.builtin.command: >
+        kubectl wait --for=condition=ready pod
+        -l app.kubernetes.io/name=ingress-nginx
+        -n ingress-nginx
+        --timeout=180s
+      environment:
+        KUBECONFIG: "{{ kubeconfig }}"
+
+    - name: Apply cert-manager cluster issuers
+      ansible.builtin.command: kubectl apply -f {{ k8s_dest }}/cert-manager.yaml
+      environment:
+        KUBECONFIG: "{{ kubeconfig }}"
+
+    - name: Deploy MySQL
+      ansible.builtin.command: kubectl apply -f {{ k8s_dest }}/mysql-deployment.yaml
+      environment:
+        KUBECONFIG: "{{ kubeconfig }}"
+
+    - name: Wait for MySQL
+      ansible.builtin.command: kubectl rollout status deployment/mysql -n hermes --timeout=300s
+      environment:
+        KUBECONFIG: "{{ kubeconfig }}"
+
+    - name: Deploy Redis
+      ansible.builtin.command: kubectl apply -f {{ k8s_dest }}/redis-deployment.yaml
+      environment:
+        KUBECONFIG: "{{ kubeconfig }}"
+
+    - name: Wait for Redis
+      ansible.builtin.command: kubectl rollout status deployment/redis -n hermes --timeout=180s
+      environment:
+        KUBECONFIG: "{{ kubeconfig }}"
+
+    - name: Deploy Backend
+      ansible.builtin.command: kubectl apply -f {{ k8s_dest }}/backend-deployment.yaml
+      environment:
+        KUBECONFIG: "{{ kubeconfig }}"
+
+    - name: Wait for Backend
+      ansible.builtin.command: kubectl rollout status deployment/backend -n hermes --timeout=300s
+      environment:
+        KUBECONFIG: "{{ kubeconfig }}"
+
+    - name: Deploy Frontend
+      ansible.builtin.command: kubectl apply -f {{ k8s_dest }}/frontend-deployment.yaml
+      environment:
+        KUBECONFIG: "{{ kubeconfig }}"
+
+    - name: Wait for Frontend
+      ansible.builtin.command: kubectl rollout status deployment/frontend -n hermes --timeout=180s
+      environment:
+        KUBECONFIG: "{{ kubeconfig }}"
+
+    - name: Apply ingress
+      ansible.builtin.command: kubectl apply -f {{ k8s_dest }}/ingress.yaml
+      environment:
+        KUBECONFIG: "{{ kubeconfig }}"
+
+    - name: Deploy Prometheus
+      ansible.builtin.command: kubectl apply -f {{ k8s_dest }}/prometheus-deployment.yaml
+      environment:
+        KUBECONFIG: "{{ kubeconfig }}"
+
+    - name: Wait for Prometheus
+      ansible.builtin.command: kubectl rollout status deployment/prometheus -n monitoring --timeout=180s
+      environment:
+        KUBECONFIG: "{{ kubeconfig }}"
+
+    - name: Deploy Grafana
+      ansible.builtin.command: kubectl apply -f {{ k8s_dest }}/grafana-deployment.yaml
+      environment:
+        KUBECONFIG: "{{ kubeconfig }}"
+
+    - name: Wait for Grafana
+      ansible.builtin.command: kubectl rollout status deployment/grafana -n monitoring --timeout=180s
+      environment:
+        KUBECONFIG: "{{ kubeconfig }}"
+
+    - name: Deploy Prometheus Adapter
+      ansible.builtin.command: kubectl apply -f {{ k8s_dest }}/prometheus-adapter.yaml
+      environment:
+        KUBECONFIG: "{{ kubeconfig }}"
+
+    - name: Wait for Prometheus Adapter
+      ansible.builtin.command: kubectl rollout status deployment/prometheus-adapter -n monitoring --timeout=180s
+      environment:
+        KUBECONFIG: "{{ kubeconfig }}"
+
+    - name: Apply HPA manifests
+      ansible.builtin.command: kubectl apply -f {{ k8s_dest }}/hpa.yaml
+      environment:
+        KUBECONFIG: "{{ kubeconfig }}"
+
+    - name: Print cluster status
+      ansible.builtin.command: kubectl get pods --all-namespaces
+      environment:
+        KUBECONFIG: "{{ kubeconfig }}"
+      register: cluster_status
+
+    - name: Show cluster status
+      ansible.builtin.debug:
+        msg: "{{ cluster_status.stdout_lines }}"
